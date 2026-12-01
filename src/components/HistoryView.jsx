@@ -30,11 +30,13 @@ function normalizeDateInput(dateValue) {
 export default function HistoryView({
   expenses,
   categories,
+  categoriesMap = {},
   initialMonth = 'all',
   onEdit,
   onDelete,
 }) {
   const [selectedCategory, setSelectedCategory] = useState('all');
+  const [selectedSubcategory, setSelectedSubcategory] = useState('all');
   const [selectedMonth, setSelectedMonth] = useState(initialMonth);
   const [selectedDate, setSelectedDate] = useState('');
 
@@ -42,9 +44,20 @@ export default function HistoryView({
     setSelectedMonth(initialMonth);
   }, [initialMonth]);
 
+  const subcategoriesForFilter =
+    selectedCategory !== 'all' ? categoriesMap[selectedCategory] || [] : [];
+
   const filtered = expenses.filter((expense) => {
-    const catMatch =
-      selectedCategory === 'all' || (expense.category || 'General') === selectedCategory;
+    const expCat = expense.category || 'General';
+    const expSub = expense.subcategory || 'Sin subcategoría';
+
+    const catMatch = selectedCategory === 'all' || expCat === selectedCategory;
+
+    const subMatch =
+      selectedSubcategory === 'all' ||
+      (selectedSubcategory === 'none'
+        ? !expense.subcategory || expense.subcategory === 'Sin subcategoría'
+        : expSub === selectedSubcategory);
 
     let monthMatch = true;
     if (selectedMonth !== 'all') {
@@ -62,19 +75,30 @@ export default function HistoryView({
       dateMatch = normalizeDateInput(expense.date) === selectedDate;
     }
 
-    return catMatch && monthMatch && dateMatch;
+    return catMatch && subMatch && monthMatch && dateMatch;
   });
 
-  const totalFiltered = filtered.reduce((sum, item) => sum + (Number(item.amount) || 0), 0);
+  const totalFiltered = filtered.reduce(
+    (sum, item) => sum + (Number(item.amount) || 0),
+    0
+  );
 
   const handleClearFilters = () => {
     setSelectedCategory('all');
+    setSelectedSubcategory('all');
     setSelectedMonth('all');
     setSelectedDate('');
   };
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem', color: '#f8fafc' }}>
+    <div
+      style={{
+        display: 'flex',
+        flexDirection: 'column',
+        gap: '1rem',
+        color: '#f8fafc',
+      }}
+    >
       <div
         style={{
           backgroundColor: '#1e293b',
@@ -89,17 +113,27 @@ export default function HistoryView({
         <div
           style={{
             display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))',
             gap: '0.75rem',
           }}
         >
           <div>
-            <label style={{ display: 'block', fontSize: '0.8rem', color: '#94a3b8', marginBottom: '0.3rem' }}>
+            <label
+              style={{
+                display: 'block',
+                fontSize: '0.8rem',
+                color: '#94a3b8',
+                marginBottom: '0.3rem',
+              }}
+            >
               Categoría
             </label>
             <select
               value={selectedCategory}
-              onChange={(e) => setSelectedCategory(e.target.value)}
+              onChange={(e) => {
+                setSelectedCategory(e.target.value);
+                setSelectedSubcategory('all');
+              }}
               style={{
                 width: '100%',
                 padding: '0.5rem',
@@ -119,7 +153,56 @@ export default function HistoryView({
           </div>
 
           <div>
-            <label style={{ display: 'block', fontSize: '0.8rem', color: '#94a3b8', marginBottom: '0.3rem' }}>
+            <label
+              style={{
+                display: 'block',
+                fontSize: '0.8rem',
+                color: '#94a3b8',
+                marginBottom: '0.3rem',
+              }}
+            >
+              Subcategoría
+            </label>
+            <select
+              value={selectedSubcategory}
+              onChange={(e) => setSelectedSubcategory(e.target.value)}
+              disabled={selectedCategory === 'all'}
+              style={{
+                width: '100%',
+                padding: '0.5rem',
+                borderRadius: '8px',
+                border: '1px solid #475569',
+                backgroundColor: '#0f172a',
+                color: selectedCategory === 'all' ? '#64748b' : '#f8fafc',
+              }}
+            >
+              <option value="all">
+                {selectedCategory === 'all'
+                  ? 'Elige una categoría primero'
+                  : 'Todas las subcategorías'}
+              </option>
+              {selectedCategory !== 'all' && (
+                <>
+                  {subcategoriesForFilter.map((sub) => (
+                    <option key={sub} value={sub}>
+                      {sub}
+                    </option>
+                  ))}
+                  <option value="none">Sin subcategoría</option>
+                </>
+              )}
+            </select>
+          </div>
+
+          <div>
+            <label
+              style={{
+                display: 'block',
+                fontSize: '0.8rem',
+                color: '#94a3b8',
+                marginBottom: '0.3rem',
+              }}
+            >
               Mes
             </label>
             <select
@@ -143,7 +226,14 @@ export default function HistoryView({
           </div>
 
           <div>
-            <label style={{ display: 'block', fontSize: '0.8rem', color: '#94a3b8', marginBottom: '0.3rem' }}>
+            <label
+              style={{
+                display: 'block',
+                fontSize: '0.8rem',
+                color: '#94a3b8',
+                marginBottom: '0.3rem',
+              }}
+            >
               Fecha exacta
             </label>
             <input
@@ -215,70 +305,74 @@ export default function HistoryView({
         </div>
       ) : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
-          {filtered.map((item) => (
-            <div
-              key={item.id}
-              style={{
-                backgroundColor: '#1e293b',
-                padding: '0.85rem 1rem',
-                borderRadius: '10px',
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-                gap: '0.75rem',
-                flexWrap: 'wrap',
-              }}
-            >
-              <div>
-                <div style={{ fontWeight: 600 }}>
-  {item.reason || item.title || item.description || 'Gasto sin título'}
-</div>
-                <div style={{ fontSize: '0.82rem', color: '#94a3b8', marginTop: '0.2rem' }}>
-                  {item.category || 'General'} · {normalizeDateInput(item.date) || item.date}
+          {filtered.map((item) => {
+            const subLabel = item.subcategory || 'Sin subcategoría';
+            return (
+              <div
+                key={item.id}
+                style={{
+                  backgroundColor: '#1e293b',
+                  padding: '0.85rem 1rem',
+                  borderRadius: '10px',
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  gap: '0.75rem',
+                  flexWrap: 'wrap',
+                }}
+              >
+                <div>
+                  <div style={{ fontWeight: 600 }}>
+                    {item.reason || item.title || item.description || 'Gasto sin título'}
+                  </div>
+                  <div style={{ fontSize: '0.82rem', color: '#94a3b8', marginTop: '0.2rem' }}>
+                    {item.category || 'General'} · {subLabel} ·{' '}
+                    {normalizeDateInput(item.date) || item.date}
+                  </div>
+                </div>
+
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
+                  <strong style={{ color: '#f8fafc', fontSize: '0.98rem' }}>
+                    S/. {(Number(item.amount) || 0).toFixed(2)}
+                  </strong>
+                  {onEdit && (
+                    <button
+                      type="button"
+                      onClick={() => onEdit(item)}
+                      style={{
+                        padding: '0.3rem 0.6rem',
+                        borderRadius: '6px',
+                        border: '1px solid #475569',
+                        backgroundColor: '#0f172a',
+                        color: '#e2e8f0',
+                        fontSize: '0.78rem',
+                        cursor: 'pointer',
+                      }}
+                    >
+                      Editar
+                    </button>
+                  )}
+                  {onDelete && (
+                    <button
+                      type="button"
+                      onClick={() => onDelete(item.id)}
+                      style={{
+                        padding: '0.3rem 0.6rem',
+                        borderRadius: '6px',
+                        border: 'none',
+                        backgroundColor: '#7f1d1d',
+                        color: '#fecaca',
+                        fontSize: '0.78rem',
+                        cursor: 'pointer',
+                      }}
+                    >
+                      Borrar
+                    </button>
+                  )}
                 </div>
               </div>
-
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
-                <strong style={{ color: '#f8fafc', fontSize: '0.98rem' }}>
-                  S/. {(Number(item.amount) || 0).toFixed(2)}
-                </strong>
-                {onEdit && (
-                  <button
-                    type="button"
-                    onClick={() => onEdit(item)}
-                    style={{
-                      padding: '0.3rem 0.6rem',
-                      borderRadius: '6px',
-                      border: '1px solid #475569',
-                      backgroundColor: '#0f172a',
-                      color: '#e2e8f0',
-                      fontSize: '0.78rem',
-                      cursor: 'pointer',
-                    }}
-                  >
-                    Editar
-                  </button>
-                )}
-                {onDelete && (
-                  <button
-                    type="button"
-                    onClick={() => onDelete(item.id)}
-                    style={{
-                      padding: '0.3rem 0.6rem',
-                      borderRadius: '6px',
-                      border: 'none',
-                      backgroundColor: '#7f1d1d',
-                      color: '#fecaca',
-                      fontSize: '0.78rem',
-                      cursor: 'pointer',
-                    }}
-                  >
-                    Borrar
-                  </button>
-                )}
-              </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       )}
     </div>

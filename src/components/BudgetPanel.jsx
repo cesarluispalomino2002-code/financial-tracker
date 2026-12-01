@@ -1,17 +1,32 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 
 export default function BudgetPanel({
-  categories,
-  budgets,
-  expenses,
-  selectedMonth,
+  categories = [],
+  categoriesMap = {},
+  budgets = {},
+  expenses = [],
+  selectedMonth = 'all',
   onSetBudget,
   onRemoveBudget,
   onAddCategory,
 }) {
-  const [selectedCategory, setSelectedCategory] = useState(categories[0] || '');
+  const allCategories = Array.from(
+    new Set([
+      ...Object.keys(categoriesMap || {}),
+      ...(categories || []),
+      ...Object.keys(budgets || {}),
+    ])
+  );
+
+  const [selectedCategory, setSelectedCategory] = useState(allCategories[0] || '');
   const [amountInput, setAmountInput] = useState('');
   const [newCatName, setNewCatName] = useState('');
+
+  useEffect(() => {
+    if (!allCategories.includes(selectedCategory)) {
+      setSelectedCategory(allCategories[0] || '');
+    }
+  }, [allCategories, selectedCategory]);
 
   const handleSubmit = (e) => {
     e.preventDefault();
@@ -25,7 +40,7 @@ export default function BudgetPanel({
     e.preventDefault();
     const trimmed = newCatName.trim();
     if (!trimmed) return;
-    onAddCategory(trimmed);
+    onAddCategory(trimmed, []);
     setSelectedCategory(trimmed);
     setNewCatName('');
   };
@@ -35,15 +50,12 @@ export default function BudgetPanel({
     setAmountInput(budgets[category] ? String(budgets[category]) : '');
   };
 
-  // Calcular gasto acumulado por categoría en el periodo filtrado
   const spentByCategory = expenses.reduce((acc, item) => {
     const cat = item.category || 'General';
     const amt = Number(item.amount) || 0;
     acc[cat] = (acc[cat] || 0) + amt;
     return acc;
   }, {});
-
-  const allCategories = Array.from(new Set([...categories, ...Object.keys(budgets)]));
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
@@ -56,7 +68,8 @@ export default function BudgetPanel({
         }}
       >
         <h2 style={{ marginTop: 0, marginBottom: '0.5rem', fontSize: '1.15rem' }}>
-          Presupuestos por categoría {selectedMonth === 'all' ? '(Todos los meses)' : '(Mes seleccionado)'}
+          Presupuestos por categoría{' '}
+          {selectedMonth === 'all' ? '(Todos los meses)' : '(Mes seleccionado)'}
         </h2>
         <p style={{ margin: '0 0 1rem 0', fontSize: '0.88rem', color: '#cbd5e1' }}>
           Asigna un monto máximo en S/. para controlar cuánto gastas y cuánto te queda disponible.
@@ -64,7 +77,12 @@ export default function BudgetPanel({
 
         <form
           onSubmit={handleSubmit}
-          style={{ display: 'flex', gap: '0.6rem', flexWrap: 'wrap', alignItems: 'center' }}
+          style={{
+            display: 'flex',
+            gap: '0.6rem',
+            flexWrap: 'wrap',
+            alignItems: 'center',
+          }}
         >
           <select
             value={selectedCategory}
@@ -166,16 +184,17 @@ export default function BudgetPanel({
           const percentage = hasLimit ? Math.min((spent / limit) * 100, 100) : 0;
           const rawPercentage = hasLimit ? (spent / limit) * 100 : 0;
           const remaining = hasLimit ? limit - spent : null;
+          const subs = categoriesMap[category] || [];
 
-          let barColor = '#10b981'; // verde
+          let barColor = '#10b981';
           let statusText = '';
 
           if (hasLimit) {
             if (spent > limit) {
-              barColor = '#ef4444'; // rojo: excedido
+              barColor = '#ef4444';
               statusText = `Excedido por S/. ${(spent - limit).toFixed(2)}`;
             } else if (rawPercentage >= 80) {
-              barColor = '#f59e0b'; // ámbar: cerca del límite
+              barColor = '#f59e0b';
               statusText = `Te queda S/. ${remaining.toFixed(2)} (${rawPercentage.toFixed(0)}% usado)`;
             } else {
               statusText = `Disponible: S/. ${remaining.toFixed(2)}`;
@@ -190,7 +209,10 @@ export default function BudgetPanel({
                 padding: '1rem',
                 borderRadius: '12px',
                 color: '#f8fafc',
-                border: spent > limit && hasLimit ? '1px solid #ef4444' : '1px solid #334155',
+                border:
+                  hasLimit && spent > limit
+                    ? '1px solid #ef4444'
+                    : '1px solid #334155',
               }}
             >
               <div
@@ -204,10 +226,29 @@ export default function BudgetPanel({
               >
                 <div>
                   <strong style={{ fontSize: '1rem' }}>{category}</strong>
-                  <div style={{ fontSize: '0.88rem', color: '#cbd5e1', marginTop: '0.2rem' }}>
+                  <div
+                    style={{
+                      fontSize: '0.88rem',
+                      color: '#cbd5e1',
+                      marginTop: '0.2rem',
+                    }}
+                  >
                     Gastado: <strong>S/. {spent.toFixed(2)}</strong>
-                    {hasLimit ? ` de S/. ${limit.toFixed(2)}` : ' · Sin monto asignado'}
+                    {hasLimit
+                      ? ` de S/. ${limit.toFixed(2)}`
+                      : ' · Sin monto asignado'}
                   </div>
+                  {subs.length > 0 && (
+                    <div
+                      style={{
+                        fontSize: '0.78rem',
+                        color: '#94a3b8',
+                        marginTop: '0.25rem',
+                      }}
+                    >
+                      Subcategorías: {subs.join(', ')}
+                    </div>
+                  )}
                 </div>
 
                 <div style={{ display: 'flex', gap: '0.45rem' }}>
