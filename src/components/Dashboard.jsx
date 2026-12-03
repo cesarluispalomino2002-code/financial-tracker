@@ -1,112 +1,273 @@
 import React, { useState, useMemo } from 'react';
-import { Chart as ChartJS, ArcElement, Tooltip, Legend, CategoryScale, LinearScale, BarElement } from 'chart.js';
-import { Doughnut } from 'react-chartjs-2';
-import styles from './Dashboard.module.scss';
 
-ChartJS.register(ArcElement, Tooltip, Legend, CategoryScale, LinearScale, BarElement);
+const PALETTE = [
+  '#10b981', // esmeralda
+  '#f59e0b', // ámbar
+  '#38bdf8', // celeste
+  '#ec4899', // rosa
+  '#8b5cf6', // violeta
+  '#ef4444', // rojo
+  '#14b8a6', // teal
+  '#f97316', // naranja
+];
 
-const COLORS = ['#6366f1', '#10b981', '#f59e0b', '#ec4899', '#8b5cf6', '#3b82f6', '#ef4444'];
+function toYearMonth(dateValue) {
+  if (!dateValue) return '';
+  if (/^\d{4}-\d{2}/.test(dateValue)) {
+    return dateValue.slice(0, 7);
+  }
+  const parsed = new Date(dateValue);
+  if (Number.isNaN(parsed.getTime())) return '';
+  const y = parsed.getFullYear();
+  const m = String(parsed.getMonth() + 1).padStart(2, '0');
+  return `${y}-${m}`;
+}
 
-export default function Dashboard({ expenses, categories }) {
-  const [filterPeriod, setFilterPeriod] = useState('month'); // 'day', 'week', 'month'
-  const [selectedCategory, setSelectedCategory] = useState('all');
+function polarToCartesian(cx, cy, r, angleDeg) {
+  const rad = ((angleDeg - 90) * Math.PI) / 180;
+  return {
+    x: cx + r * Math.cos(rad),
+    y: cy + r * Math.sin(rad),
+  };
+}
 
-  // En src/components/Dashboard.jsx
+function describeDonutSlice(cx, cy, outerR, innerR, startAngle, endAngle) {
+  const sweep = endAngle - startAngle;
+  if (sweep >= 359.99) {
+    const mid = startAngle + 180;
+    const p1 = polarToCartesian(cx, cy, outerR, startAngle);
+    const p2 = polarToCartesian(cx, cy, outerR, mid);
+    const p3 = polarToCartesian(cx, cy, innerR, mid);
+    const p4 = polarToCartesian(cx, cy, innerR, startAngle);
+    return [
+      `M ${p1.x} ${p1.y}`,
+      `A ${outerR} ${outerR} 0 1 0 ${p2.x} ${p2.y}`,
+      `A ${outerR} ${outerR} 0 1 0 ${p1.x} ${p1.y}`,
+      'Z',
+      `M ${p4.x} ${p4.y}`,
+      `A ${innerR} ${innerR} 0 1 1 ${p3.x} ${p3.y}`,
+      `A ${innerR} ${innerR} 0 1 1 ${p4.x} ${p4.y}`,
+      'Z',
+    ].join(' ');
+  }
 
-const filteredExpenses = useMemo(() => {
-  const now = new Date();
-  const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+  const largeArcFlag = sweep > 180 ? 1 : 0;
+  const outerStart = polarToCartesian(cx, cy, outerR, endAngle);
+  const outerEnd = polarToCartesian(cx, cy, outerR, startAngle);
+  const innerStart = polarToCartesian(cx, cy, innerR, startAngle);
+  const innerEnd = polarToCartesian(cx, cy, innerR, endAngle);
 
-  return expenses.filter(expense => {
-    // Filtro por categoría
-    if (selectedCategory !== 'all' && expense.category !== selectedCategory) return false;
+  return [
+    `M ${outerStart.x} ${outerStart.y}`,
+    `A ${outerR} ${outerR} 0 ${largeArcFlag} 0 ${outerEnd.x} ${outerEnd.y}`,
+    `L ${innerStart.x} ${innerStart.y}`,
+    `A ${innerR} ${innerR} 0 ${largeArcFlag} 1 ${innerEnd.x} ${innerEnd.y}`,
+    'Z',
+  ].join(' ');
+}
 
-    // Filtro por tiempo
-    if (filterPeriod === 'day') {
-      return expense.date === todayStr; // Comparación directa sin desfase horaria
-    }
+export default function Dashboard({
+  expenses = [],
+  categories = [],
+  selectedMonth = '',
+}) {
+  const [periodMode, setPeriodMode] = useState('selected_month'); // 'selected_month' | 'all'
+  const [categoryFilter, setCategoryFilter] = useState('all');
 
-    // Para semana y mes, desglosamos la fecha YYYY-MM-DD en hora local
-    const [year, month, day] = expense.date.split('-').map(Number);
-    const expDate = new Date(year, month - 1, day); // Fuerza interpretación en hora local
+  const allCategoryNames = useMemo(() => {
+    const fromExpenses = expenses.map((e) => e.category || 'General');
+    return Array.from(new Set([...(categories || []), ...fromExpenses]));
+  }, [categories, expenses]);
 
-    if (filterPeriod === 'week') {
-      const oneWeekAgo = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 7);
-      return expDate >= oneWeekAgo;
-    }
+  const filteredExpenses = useMemo(() => {
+    return expenses.filter((exp) => {
+      if (periodMode === 'selected_month' && selectedMonth) {
+        if (toYearMonth(exp.date) !== selectedMonth) return false;
+      }
+      if (categoryFilter !== 'all') {
+        const expCat = exp.category || 'General';
+        if (expCat !== categoryFilter) return false;
+      }
+      return true;
+    });
+  }, [expenses, periodMode, selectedMonth, categoryFilter]);
 
-    if (filterPeriod === 'month') {
-      return expDate.getMonth() === now.getMonth() && expDate.getFullYear() === now.getFullYear();
-    }
+  const totalSpent = useMemo(
+    () => filteredExpenses.reduce((sum, item) => sum + (Number(item.amount) || 0), 0),
+    [filteredExpenses]
+  );
 
-    return true;
-  });
-}, [expenses, filterPeriod, selectedCategory]);
+  const slices = useMemo(() => {
+    if (totalSpent <= 0) return [];
 
-  const totalSpent = useMemo(() => {
-    return filteredExpenses.reduce((sum, e) => sum + Number(e.amount), 0);
-  }, [filteredExpenses]);
-
-  // Datos para la gráfica de Dona
-  const chartData = useMemo(() => {
-    const categoryTotals = {};
-    filteredExpenses.forEach(e => {
-      categoryTotals[e.category] = (categoryTotals[e.category] || 0) + Number(e.amount);
+    const grouped = {};
+    filteredExpenses.forEach((item) => {
+      const cat = item.category || 'General';
+      grouped[cat] = (grouped[cat] || 0) + (Number(item.amount) || 0);
     });
 
-    const labels = Object.keys(categoryTotals);
-    const data = Object.values(categoryTotals);
+    const entries = Object.entries(grouped).sort((a, b) => b[1] - a[1]);
+    let currentAngle = 0;
 
-    return {
-      labels,
-      datasets: [
-        {
-          data,
-          backgroundColor: COLORS.slice(0, labels.length),
-          borderColor: '#121824',
-          borderWidth: 2,
-        },
-      ],
-    };
-  }, [filteredExpenses]);
+    return entries.map(([cat, amount], idx) => {
+      const percent = (amount / totalSpent) * 100;
+      const sweep = (amount / totalSpent) * 360;
+      const startAngle = currentAngle;
+      const endAngle = currentAngle + sweep;
+      currentAngle = endAngle;
+
+      return {
+        category: cat,
+        amount,
+        percent,
+        color: PALETTE[idx % PALETTE.length],
+        path: describeDonutSlice(110, 110, 96, 56, startAngle, endAngle),
+      };
+    });
+  }, [filteredExpenses, totalSpent]);
 
   return (
-    <div className={styles.card}>
-      <div className={styles.header}>
-        <div>
-          <h2>Resumen de Gastos</h2>
-          <p className={styles.totalAmount}>S/.{totalSpent.toLocaleString('es-MX', { minimumFractionDigits: 2 })}</p>
-        </div>
-
-        <div className={styles.filters}>
-          <select value={filterPeriod} onChange={(e) => setFilterPeriod(e.target.value)}>
-            <option value="day">Hoy</option>
-            <option value="week">Últimos 7 días</option>
-            <option value="month">Este mes</option>
-          </select>
-
-          <select value={selectedCategory} onChange={(e) => setSelectedCategory(e.target.value)}>
-            <option value="all">Todas las categorías</option>
-            {categories.map(c => <option key={c} value={c}>{c}</option>)}
-          </select>
-        </div>
+    <div
+      style={{
+        backgroundColor: '#1e293b',
+        border: '1px solid #334155',
+        borderRadius: '14px',
+        padding: '1.1rem',
+        color: '#f8fafc',
+      }}
+    >
+      <div style={{ fontSize: '0.82rem', color: '#94a3b8' }}>Resumen de Gastos</div>
+      <div
+        style={{
+          fontSize: '1.85rem',
+          fontWeight: 700,
+          color: '#f8fafc',
+          marginTop: '0.15rem',
+          marginBottom: '0.85rem',
+        }}
+      >
+        S/.{totalSpent.toFixed(2)}
       </div>
 
-      <div className={styles.chartContainer}>
-        {filteredExpenses.length > 0 ? (
-          <Doughnut 
-            data={chartData} 
-            options={{
-              responsive: true,
-              plugins: {
-                legend: { position: 'bottom', labels: { color: '#94a3b8' } },
-              },
-            }} 
-          />
-        ) : (
-          <p className={styles.empty}>No hay gastos registrados en este periodo.</p>
-        )}
+      <div
+        style={{
+          display: 'grid',
+          gridTemplateColumns: '1fr 1fr',
+          gap: '0.55rem',
+          marginBottom: '1rem',
+        }}
+      >
+        <select
+          value={periodMode}
+          onChange={(e) => setPeriodMode(e.target.value)}
+          style={{
+            padding: '0.48rem 0.6rem',
+            borderRadius: '8px',
+            border: '1px solid #475569',
+            backgroundColor: '#0f172a',
+            color: '#f8fafc',
+            fontSize: '0.82rem',
+          }}
+        >
+          <option value="selected_month">Este mes</option>
+          <option value="all">Todo el historial</option>
+        </select>
+
+        <select
+          value={categoryFilter}
+          onChange={(e) => setCategoryFilter(e.target.value)}
+          style={{
+            padding: '0.48rem 0.6rem',
+            borderRadius: '8px',
+            border: '1px solid #475569',
+            backgroundColor: '#0f172a',
+            color: '#f8fafc',
+            fontSize: '0.82rem',
+          }}
+        >
+          <option value="all">Todas las categorías</option>
+          {allCategoryNames.map((cat) => (
+            <option key={cat} value={cat}>
+              {cat}
+            </option>
+          ))}
+        </select>
       </div>
+
+      {slices.length === 0 ? (
+        <div
+          style={{
+            padding: '2.5rem 1rem',
+            textAlign: 'center',
+            color: '#64748b',
+            fontSize: '0.88rem',
+          }}
+        >
+          No hay gastos registrados en este periodo.
+        </div>
+      ) : (
+        <div
+          style={{
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+            gap: '0.9rem',
+          }}
+        >
+          <svg
+            width="220"
+            height="220"
+            viewBox="0 0 220 220"
+            role="img"
+            aria-label="Distribución de gastos por categoría"
+          >
+            {slices.map((slice) => (
+              <path
+                key={slice.category}
+                d={slice.path}
+                fill={slice.color}
+                stroke="#1e293b"
+                strokeWidth="2"
+              />
+            ))}
+          </svg>
+
+          <div
+            style={{
+              display: 'flex',
+              flexWrap: 'wrap',
+              justifyContent: 'center',
+              gap: '0.55rem 0.9rem',
+              fontSize: '0.78rem',
+            }}
+          >
+            {slices.map((slice) => (
+              <div
+                key={slice.category}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '0.38rem',
+                  color: '#e2e8f0',
+                }}
+              >
+                <span
+                  style={{
+                    width: '12px',
+                    height: '8px',
+                    borderRadius: '2px',
+                    backgroundColor: slice.color,
+                    display: 'inline-block',
+                  }}
+                />
+                <span>
+                  {slice.category} ({slice.percent.toFixed(0)}%)
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

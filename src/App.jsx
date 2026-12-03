@@ -289,7 +289,7 @@ export default function App() {
     <div className={styles.appContainer} style={{ paddingBottom: '84px' }}>
       <header className={styles.header}>
         <h1>Control Financiero</h1>
-        <span className={styles.badge}>App de Finanzas</span>
+        <span className={styles.badge}>SaaS Edition</span>
       </header>
 
       <main className={styles.mainGrid}>
@@ -303,7 +303,11 @@ export default function App() {
                 monthCount={monthFilteredExpenses.length}
               />
               <DataBackup expenses={expenses} setExpenses={setExpenses} />
-              <Dashboard expenses={monthFilteredExpenses} categories={categories} />
+              <Dashboard
+                expenses={monthFilteredExpenses}
+                categories={categories}
+                selectedMonth={selectedMonth}
+              />
             </section>
 
             <section className={styles.rightColumn}>
