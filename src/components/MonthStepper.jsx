@@ -44,7 +44,7 @@ export default function MonthStepper({
         borderRadius: '12px',
         padding: '0.85rem 1rem',
         color: '#f8fafc',
-        marginBottom: '0.85rem',
+        marginBottom: '0.5rem',
       }}
     >
       <div

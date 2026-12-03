@@ -73,6 +73,7 @@ export default function Dashboard({
 }) {
   const [periodMode, setPeriodMode] = useState('selected_month'); // 'selected_month' | 'all'
   const [categoryFilter, setCategoryFilter] = useState('all');
+  const [activeCategory, setActiveCategory] = useState(null);
 
   const allCategoryNames = useMemo(() => {
     const fromExpenses = expenses.map((e) => e.category || 'General');
@@ -125,6 +126,23 @@ export default function Dashboard({
       };
     });
   }, [filteredExpenses, totalSpent]);
+
+  const modalExpenses = useMemo(() => {
+    if (!activeCategory) return [];
+    return filteredExpenses.filter(
+      (item) => (item.category || 'General') === activeCategory
+    );
+  }, [activeCategory, filteredExpenses]);
+
+  const modalTotal = useMemo(
+    () => modalExpenses.reduce((sum, item) => sum + (Number(item.amount) || 0), 0),
+    [modalExpenses]
+  );
+
+  const modalColor = useMemo(() => {
+    const found = slices.find((s) => s.category === activeCategory);
+    return found ? found.color : '#38bdf8';
+  }, [slices, activeCategory]);
 
   return (
     <div
@@ -228,6 +246,8 @@ export default function Dashboard({
                 fill={slice.color}
                 stroke="#1e293b"
                 strokeWidth="2"
+                onClick={() => setActiveCategory(slice.category)}
+                style={{ cursor: 'pointer', transition: 'opacity 0.15s ease' }}
               />
             ))}
           </svg>
@@ -242,13 +262,20 @@ export default function Dashboard({
             }}
           >
             {slices.map((slice) => (
-              <div
+              <button
                 key={slice.category}
+                type="button"
+                onClick={() => setActiveCategory(slice.category)}
                 style={{
+                  background: 'none',
+                  border: 'none',
+                  padding: '0.15rem 0.25rem',
                   display: 'flex',
                   alignItems: 'center',
                   gap: '0.38rem',
                   color: '#e2e8f0',
+                  cursor: 'pointer',
+                  fontSize: '0.78rem',
                 }}
               >
                 <span
@@ -263,8 +290,131 @@ export default function Dashboard({
                 <span>
                   {slice.category} ({slice.percent.toFixed(0)}%)
                 </span>
-              </div>
+              </button>
             ))}
+          </div>
+        </div>
+      )}
+
+      {activeCategory && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={`Desglose de ${activeCategory}`}
+          onClick={() => setActiveCategory(null)}
+          style={{
+            position: 'fixed',
+            inset: 0,
+            backgroundColor: 'rgba(2, 6, 23, 0.78)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: '1rem',
+            zIndex: 2000,
+          }}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              width: '100%',
+              maxWidth: '430px',
+              maxHeight: '80vh',
+              overflowY: 'auto',
+              backgroundColor: '#1e293b',
+              border: '1px solid #475569',
+              borderRadius: '14px',
+              padding: '1.1rem',
+              color: '#f8fafc',
+            }}
+          >
+            <div
+              style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                paddingBottom: '0.65rem',
+                borderBottom: '1px solid #334155',
+              }}
+            >
+              <div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
+                  <span
+                    style={{
+                      width: '10px',
+                      height: '10px',
+                      borderRadius: '50%',
+                      backgroundColor: modalColor,
+                      display: 'inline-block',
+                    }}
+                  />
+                  <h3 style={{ margin: 0, fontSize: '1.05rem' }}>{activeCategory}</h3>
+                </div>
+                <div style={{ fontSize: '0.84rem', color: '#38bdf8', marginTop: '0.2rem' }}>
+                  Total gastado: <strong>S/. {modalTotal.toFixed(2)}</strong> ·{' '}
+                  {modalExpenses.length}{' '}
+                  {modalExpenses.length === 1 ? 'movimiento' : 'movimientos'}
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setActiveCategory(null)}
+                style={{
+                  border: '1px solid #475569',
+                  backgroundColor: '#0f172a',
+                  color: '#e2e8f0',
+                  borderRadius: '8px',
+                  padding: '0.35rem 0.65rem',
+                  cursor: 'pointer',
+                  fontSize: '0.82rem',
+                }}
+              >
+                Cerrar
+              </button>
+            </div>
+
+            <div
+              style={{
+                marginTop: '0.85rem',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '0.55rem',
+              }}
+            >
+              {modalExpenses.length === 0 ? (
+                <p style={{ color: '#94a3b8', margin: '0.5rem 0', fontSize: '0.88rem' }}>
+                  No hay gastos en esta categoría para el periodo actual.
+                </p>
+              ) : (
+                modalExpenses.map((item) => (
+                  <div
+                    key={item.id}
+                    style={{
+                      backgroundColor: '#0f172a',
+                      border: '1px solid #334155',
+                      borderRadius: '8px',
+                      padding: '0.7rem 0.8rem',
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      gap: '0.5rem',
+                    }}
+                  >
+                    <div>
+                      <div style={{ fontWeight: 600, fontSize: '0.9rem' }}>
+                        {item.reason || item.title || item.description || 'Gasto sin título'}
+                      </div>
+                      <div style={{ fontSize: '0.76rem', color: '#94a3b8', marginTop: '0.15rem' }}>
+                        {item.subcategory || 'Sin subcategoría'} · {item.date}
+                      </div>
+                    </div>
+                    <strong style={{ color: '#f8fafc', fontSize: '0.92rem' }}>
+                      S/. {(Number(item.amount) || 0).toFixed(2)}
+                    </strong>
+                  </div>
+                ))
+              )}
+            </div>
           </div>
         </div>
       )}
