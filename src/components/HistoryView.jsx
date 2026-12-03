@@ -1,20 +1,5 @@
-import React, { useState, useEffect } from 'react';
-
-const MONTHS = [
-  { value: 'all', label: 'Todos los meses' },
-  { value: '0', label: 'Enero' },
-  { value: '1', label: 'Febrero' },
-  { value: '2', label: 'Marzo' },
-  { value: '3', label: 'Abril' },
-  { value: '4', label: 'Mayo' },
-  { value: '5', label: 'Junio' },
-  { value: '6', label: 'Julio' },
-  { value: '7', label: 'Agosto' },
-  { value: '8', label: 'Septiembre' },
-  { value: '9', label: 'Octubre' },
-  { value: '10', label: 'Noviembre' },
-  { value: '11', label: 'Diciembre' },
-];
+import React, { useState } from 'react';
+import MonthStepper from './MonthStepper';
 
 function normalizeDateInput(dateValue) {
   if (!dateValue) return '';
@@ -31,18 +16,17 @@ export default function HistoryView({
   expenses,
   categories,
   categoriesMap = {},
-  initialMonth = 'all',
+  selectedMonth,
+  onChangeMonth,
+  monthTotal = 0,
+  monthCount = 0,
   onEdit,
   onDelete,
 }) {
   const [selectedCategory, setSelectedCategory] = useState('all');
   const [selectedSubcategory, setSelectedSubcategory] = useState('all');
-  const [selectedMonth, setSelectedMonth] = useState(initialMonth);
+  const [filterBySelectedMonth, setFilterBySelectedMonth] = useState(true);
   const [selectedDate, setSelectedDate] = useState('');
-
-  useEffect(() => {
-    setSelectedMonth(initialMonth);
-  }, [initialMonth]);
 
   const subcategoriesForFilter =
     selectedCategory !== 'all' ? categoriesMap[selectedCategory] || [] : [];
@@ -50,6 +34,7 @@ export default function HistoryView({
   const filtered = expenses.filter((expense) => {
     const expCat = expense.category || 'General';
     const expSub = expense.subcategory || 'Sin subcategoría';
+    const normDate = normalizeDateInput(expense.date);
 
     const catMatch = selectedCategory === 'all' || expCat === selectedCategory;
 
@@ -59,21 +44,8 @@ export default function HistoryView({
         ? !expense.subcategory || expense.subcategory === 'Sin subcategoría'
         : expSub === selectedSubcategory);
 
-    let monthMatch = true;
-    if (selectedMonth !== 'all') {
-      const normalized = normalizeDateInput(expense.date);
-      if (!normalized) {
-        monthMatch = false;
-      } else {
-        const d = new Date(`${normalized}T00:00:00`);
-        monthMatch = d.getMonth().toString() === selectedMonth;
-      }
-    }
-
-    let dateMatch = true;
-    if (selectedDate) {
-      dateMatch = normalizeDateInput(expense.date) === selectedDate;
-    }
+    const monthMatch = !filterBySelectedMonth || normDate.startsWith(selectedMonth);
+    const dateMatch = !selectedDate || normDate === selectedDate;
 
     return catMatch && subMatch && monthMatch && dateMatch;
   });
@@ -86,29 +58,47 @@ export default function HistoryView({
   const handleClearFilters = () => {
     setSelectedCategory('all');
     setSelectedSubcategory('all');
-    setSelectedMonth('all');
+    setFilterBySelectedMonth(true);
     setSelectedDate('');
   };
 
   return (
-    <div
-      style={{
-        display: 'flex',
-        flexDirection: 'column',
-        gap: '1rem',
-        color: '#f8fafc',
-      }}
-    >
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem', color: '#f8fafc' }}>
+      <MonthStepper
+        selectedMonth={selectedMonth}
+        onChangeMonth={onChangeMonth}
+        monthTotal={monthTotal}
+        monthCount={monthCount}
+      />
+
       <div
         style={{
           backgroundColor: '#1e293b',
           padding: '1rem',
           borderRadius: '12px',
+          border: '1px solid #334155',
         }}
       >
-        <h2 style={{ marginTop: 0, marginBottom: '0.75rem', fontSize: '1.15rem' }}>
-          Historial y filtros de gastos
-        </h2>
+        <div
+          style={{
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            flexWrap: 'wrap',
+            gap: '0.5rem',
+            marginBottom: '0.75rem',
+          }}
+        >
+          <h2 style={{ margin: 0, fontSize: '1.1rem' }}>Historial y filtros</h2>
+          <label style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.8rem', color: '#cbd5e1' }}>
+            <input
+              type="checkbox"
+              checked={filterBySelectedMonth}
+              onChange={(e) => setFilterBySelectedMonth(e.target.checked)}
+            />
+            Limitar al mes seleccionado
+          </label>
+        </div>
 
         <div
           style={{
@@ -118,14 +108,7 @@ export default function HistoryView({
           }}
         >
           <div>
-            <label
-              style={{
-                display: 'block',
-                fontSize: '0.8rem',
-                color: '#94a3b8',
-                marginBottom: '0.3rem',
-              }}
-            >
+            <label style={{ display: 'block', fontSize: '0.8rem', color: '#94a3b8', marginBottom: '0.3rem' }}>
               Categoría
             </label>
             <select
@@ -153,14 +136,7 @@ export default function HistoryView({
           </div>
 
           <div>
-            <label
-              style={{
-                display: 'block',
-                fontSize: '0.8rem',
-                color: '#94a3b8',
-                marginBottom: '0.3rem',
-              }}
-            >
+            <label style={{ display: 'block', fontSize: '0.8rem', color: '#94a3b8', marginBottom: '0.3rem' }}>
               Subcategoría
             </label>
             <select
@@ -195,45 +171,7 @@ export default function HistoryView({
           </div>
 
           <div>
-            <label
-              style={{
-                display: 'block',
-                fontSize: '0.8rem',
-                color: '#94a3b8',
-                marginBottom: '0.3rem',
-              }}
-            >
-              Mes
-            </label>
-            <select
-              value={selectedMonth}
-              onChange={(e) => setSelectedMonth(e.target.value)}
-              style={{
-                width: '100%',
-                padding: '0.5rem',
-                borderRadius: '8px',
-                border: '1px solid #475569',
-                backgroundColor: '#0f172a',
-                color: '#f8fafc',
-              }}
-            >
-              {MONTHS.map((m) => (
-                <option key={m.value} value={m.value}>
-                  {m.label}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div>
-            <label
-              style={{
-                display: 'block',
-                fontSize: '0.8rem',
-                color: '#94a3b8',
-                marginBottom: '0.3rem',
-              }}
-            >
+            <label style={{ display: 'block', fontSize: '0.8rem', color: '#94a3b8', marginBottom: '0.3rem' }}>
               Fecha exacta
             </label>
             <input
@@ -305,74 +243,71 @@ export default function HistoryView({
         </div>
       ) : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
-          {filtered.map((item) => {
-            const subLabel = item.subcategory || 'Sin subcategoría';
-            return (
-              <div
-                key={item.id}
-                style={{
-                  backgroundColor: '#1e293b',
-                  padding: '0.85rem 1rem',
-                  borderRadius: '10px',
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  alignItems: 'center',
-                  gap: '0.75rem',
-                  flexWrap: 'wrap',
-                }}
-              >
-                <div>
-                  <div style={{ fontWeight: 600 }}>
-                    {item.reason || item.title || item.description || 'Gasto sin título'}
-                  </div>
-                  <div style={{ fontSize: '0.82rem', color: '#94a3b8', marginTop: '0.2rem' }}>
-                    {item.category || 'General'} · {subLabel} ·{' '}
-                    {normalizeDateInput(item.date) || item.date}
-                  </div>
+          {filtered.map((item) => (
+            <div
+              key={item.id}
+              style={{
+                backgroundColor: '#1e293b',
+                padding: '0.85rem 1rem',
+                borderRadius: '10px',
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                gap: '0.75rem',
+                flexWrap: 'wrap',
+              }}
+            >
+              <div>
+                <div style={{ fontWeight: 600 }}>
+                  {item.reason || item.title || item.description || 'Gasto sin título'}
                 </div>
-
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
-                  <strong style={{ color: '#f8fafc', fontSize: '0.98rem' }}>
-                    S/. {(Number(item.amount) || 0).toFixed(2)}
-                  </strong>
-                  {onEdit && (
-                    <button
-                      type="button"
-                      onClick={() => onEdit(item)}
-                      style={{
-                        padding: '0.3rem 0.6rem',
-                        borderRadius: '6px',
-                        border: '1px solid #475569',
-                        backgroundColor: '#0f172a',
-                        color: '#e2e8f0',
-                        fontSize: '0.78rem',
-                        cursor: 'pointer',
-                      }}
-                    >
-                      Editar
-                    </button>
-                  )}
-                  {onDelete && (
-                    <button
-                      type="button"
-                      onClick={() => onDelete(item.id)}
-                      style={{
-                        padding: '0.3rem 0.6rem',
-                        borderRadius: '6px',
-                        border: 'none',
-                        backgroundColor: '#7f1d1d',
-                        color: '#fecaca',
-                        fontSize: '0.78rem',
-                        cursor: 'pointer',
-                      }}
-                    >
-                      Borrar
-                    </button>
-                  )}
+                <div style={{ fontSize: '0.82rem', color: '#94a3b8', marginTop: '0.2rem' }}>
+                  {item.category || 'General'} · {item.subcategory || 'Sin subcategoría'} ·{' '}
+                  {normalizeDateInput(item.date) || item.date}
                 </div>
               </div>
-            );
-          })}
+
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
+                <strong style={{ color: '#f8fafc', fontSize: '0.98rem' }}>
+                  S/. {(Number(item.amount) || 0).toFixed(2)}
+                </strong>
+                {onEdit && (
+                  <button
+                    type="button"
+                    onClick={() => onEdit(item)}
+                    style={{
+                      padding: '0.3rem 0.6rem',
+                      borderRadius: '6px',
+                      border: '1px solid #475569',
+                      backgroundColor: '#0f172a',
+                      color: '#e2e8f0',
+                      fontSize: '0.78rem',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    Editar
+                  </button>
+                )}
+                {onDelete && (
+                  <button
+                    type="button"
+                    onClick={() => onDelete(item.id)}
+                    style={{
+                      padding: '0.3rem 0.6rem',
+                      borderRadius: '6px',
+                      border: 'none',
+                      backgroundColor: '#7f1d1d',
+                      color: '#fecaca',
+                      fontSize: '0.78rem',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    Borrar
+                  </button>
+                )}
+              </div>
+            </div>
+          ))}
         </div>
       )}
     </div>

@@ -3,11 +3,12 @@ import Dashboard from './components/Dashboard';
 import ExpenseForm from './components/ExpenseForm';
 import ExpenseList from './components/ExpenseList';
 import CategoryManager from './components/CategoryManager';
-import { MonthFilter } from './components/MonthFilter';
 import DataBackup from './components/DataBackup';
 import BudgetPanel from './components/BudgetPanel';
 import HistoryView from './components/HistoryView';
+import CalendarView from './components/CalendarView';
 import BottomNav from './components/BottomNav';
+import MonthStepper, { getCurrentYearMonth } from './components/MonthStepper';
 import styles from './App.module.scss';
 
 const DEFAULT_CATEGORIES_MAP = {
@@ -51,6 +52,18 @@ function normalizeCategoriesMap(raw) {
   return DEFAULT_CATEGORIES_MAP;
 }
 
+function getExpenseYearMonth(dateValue) {
+  if (!dateValue) return '';
+  if (/^\d{4}-\d{2}-\d{2}$/.test(dateValue)) {
+    return dateValue.slice(0, 7);
+  }
+  const parsed = new Date(dateValue);
+  if (Number.isNaN(parsed.getTime())) return '';
+  const y = parsed.getFullYear();
+  const m = String(parsed.getMonth() + 1).padStart(2, '0');
+  return `${y}-${m}`;
+}
+
 export default function App() {
   const [expenses, setExpenses] = useState(() => {
     const saved = localStorage.getItem('expenses_data');
@@ -68,8 +81,8 @@ export default function App() {
   });
 
   const [editingExpense, setEditingExpense] = useState(null);
-  const [selectedMonth, setSelectedMonth] = useState('all');
-  const [activeTab, setActiveTab] = useState('home'); // 'home' | 'history' | 'budgets' | 'categories'
+  const [selectedMonth, setSelectedMonth] = useState(() => getCurrentYearMonth());
+  const [activeTab, setActiveTab] = useState('home');
 
   useEffect(() => {
     localStorage.setItem('expenses_data', JSON.stringify(expenses));
@@ -263,18 +276,14 @@ export default function App() {
     });
   };
 
-  const getExpenseMonthIndex = (dateValue) => {
-    if (!dateValue) return null;
-    const dateStr = dateValue.includes('T') ? dateValue : `${dateValue}T00:00:00`;
-    const parsedDate = new Date(dateStr);
-    if (Number.isNaN(parsedDate.getTime())) return null;
-    return parsedDate.getMonth().toString();
-  };
+  const monthFilteredExpenses = expenses.filter(
+    (expense) => getExpenseYearMonth(expense.date) === selectedMonth
+  );
 
-  const monthFilteredExpenses = expenses.filter((expense) => {
-    if (selectedMonth === 'all') return true;
-    return getExpenseMonthIndex(expense.date) === selectedMonth;
-  });
+  const monthTotal = monthFilteredExpenses.reduce(
+    (sum, item) => sum + (Number(item.amount) || 0),
+    0
+  );
 
   return (
     <div className={styles.appContainer} style={{ paddingBottom: '84px' }}>
@@ -287,9 +296,11 @@ export default function App() {
         {activeTab === 'home' && (
           <>
             <section className={styles.leftColumn}>
-              <MonthFilter
+              <MonthStepper
                 selectedMonth={selectedMonth}
-                onSelectMonth={setSelectedMonth}
+                onChangeMonth={setSelectedMonth}
+                monthTotal={monthTotal}
+                monthCount={monthFilteredExpenses.length}
               />
               <DataBackup expenses={expenses} setExpenses={setExpenses} />
               <Dashboard expenses={monthFilteredExpenses} categories={categories} />
@@ -317,9 +328,11 @@ export default function App() {
 
         {activeTab === 'budgets' && (
           <section style={{ gridColumn: '1 / -1' }}>
-            <MonthFilter
+            <MonthStepper
               selectedMonth={selectedMonth}
-              onSelectMonth={setSelectedMonth}
+              onChangeMonth={setSelectedMonth}
+              monthTotal={monthTotal}
+              monthCount={monthFilteredExpenses.length}
             />
             <BudgetPanel
               categories={categories}
@@ -340,7 +353,10 @@ export default function App() {
               expenses={expenses}
               categories={categories}
               categoriesMap={categoriesMap}
-              initialMonth={selectedMonth}
+              selectedMonth={selectedMonth}
+              onChangeMonth={setSelectedMonth}
+              monthTotal={monthTotal}
+              monthCount={monthFilteredExpenses.length}
               onEdit={(exp) => {
                 setEditingExpense(exp);
                 setActiveTab('home');
@@ -352,6 +368,12 @@ export default function App() {
 
         {activeTab === 'categories' && (
           <section style={{ gridColumn: '1 / -1' }}>
+            <MonthStepper
+              selectedMonth={selectedMonth}
+              onChangeMonth={setSelectedMonth}
+              monthTotal={monthTotal}
+              monthCount={monthFilteredExpenses.length}
+            />
             <CategoryManager
               categoriesMap={categoriesMap}
               onAddCategory={handleAddCategory}
@@ -360,6 +382,21 @@ export default function App() {
               onAddSubcategory={handleAddSubcategory}
               onRenameSubcategory={handleRenameSubcategory}
               onDeleteSubcategory={handleDeleteSubcategory}
+            />
+          </section>
+        )}
+
+        {activeTab === 'calendar' && (
+          <section style={{ gridColumn: '1 / -1' }}>
+            <MonthStepper
+              selectedMonth={selectedMonth}
+              onChangeMonth={setSelectedMonth}
+              monthTotal={monthTotal}
+              monthCount={monthFilteredExpenses.length}
+            />
+            <CalendarView
+              selectedMonth={selectedMonth}
+              expenses={monthFilteredExpenses}
             />
           </section>
         )}
