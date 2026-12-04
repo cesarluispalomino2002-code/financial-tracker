@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useRef } from 'react';
 
 const PALETTE = [
   '#10b981', // esmeralda
@@ -66,14 +66,95 @@ function describeDonutSlice(cx, cy, outerR, innerR, startAngle, endAngle) {
   ].join(' ');
 }
 
+function parseCsvLine(line) {
+  const result = [];
+  let current = '';
+  let inQuotes = false;
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i];
+    if (ch === '"') {
+      if (inQuotes && line[i + 1] === '"') {
+        current += '"';
+        i++;
+      } else {
+        inQuotes = !inQuotes;
+      }
+    } else if (ch === ',' && !inQuotes) {
+      result.push(current.trim());
+      current = '';
+    } else {
+      current += ch;
+    }
+  }
+  result.push(current.trim());
+  return result;
+}
+
 export default function Dashboard({
   expenses = [],
+  allExpenses = [],
+  onImportExpenses,
   categories = [],
   selectedMonth = '',
 }) {
   const [periodMode, setPeriodMode] = useState('selected_month'); // 'selected_month' | 'all'
   const [categoryFilter, setCategoryFilter] = useState('all');
   const [activeCategory, setActiveCategory] = useState(null);
+  const fileInputRef = useRef(null);
+
+  const sourceExpenses = allExpenses.length > 0 || !onImportExpenses ? allExpenses : expenses;
+
+  const handleExportCsv = () => {
+    const listToExport = allExpenses.length > 0 ? allExpenses : expenses;
+    const headers = ['id', 'amount', 'reason', 'category', 'subcategory', 'date'];
+    const rows = listToExport.map((item) =>
+      headers
+        .map((field) => {
+          const val = String(item[field] ?? '').replace(/"/g, '""');
+          return `"${val}"`;
+        })
+        .join(',')
+    );
+    const csvContent = [headers.join(','), ...rows].join('\n');
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.setAttribute('download', `gastos-${selectedMonth || 'respaldo'}.csv`);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+  };
+
+  const handleImportFile = (e) => {
+    const file = e.target.files?.[0];
+    if (!file || !onImportExpenses) return;
+    const reader = new FileReader();
+    reader.onload = (event) => {
+      const text = String(event.target?.result || '');
+      const lines = text
+        .split(/\r?\n/)
+        .map((l) => l.trim())
+        .filter(Boolean);
+      if (lines.length <= 1) return;
+
+      const parsed = lines.slice(1).map((line) => {
+        const [id, amount, reason, category, subcategory, date] = parseCsvLine(line);
+        return {
+          id: id || crypto.randomUUID(),
+          amount: parseFloat(amount) || 0,
+          reason: reason || 'Gasto importado',
+          category: category || 'General',
+          subcategory: subcategory || 'Sin subcategoría',
+          date: date || '',
+        };
+      });
+      onImportExpenses(parsed);
+    };
+    reader.readAsText(file);
+    e.target.value = '';
+  };
 
   const allCategoryNames = useMemo(() => {
     const fromExpenses = expenses.map((e) => e.category || 'General');
@@ -144,6 +225,18 @@ export default function Dashboard({
     return found ? found.color : '#38bdf8';
   }, [slices, activeCategory]);
 
+  const subtleBtnStyle = {
+    backgroundColor: 'rgba(15, 23, 42, 0.7)',
+    border: '1px solid #334155',
+    color: '#94a3b8',
+    borderRadius: '6px',
+    padding: '0.24rem 0.5rem',
+    fontSize: '0.7rem',
+    fontWeight: 500,
+    cursor: 'pointer',
+    lineHeight: 1.2,
+  };
+
   return (
     <div
       style={{
@@ -154,7 +247,47 @@ export default function Dashboard({
         color: '#f8fafc',
       }}
     >
-      <div style={{ fontSize: '0.82rem', color: '#94a3b8' }}>Resumen de Gastos</div>
+      <div
+        style={{
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          gap: '0.5rem',
+        }}
+      >
+        <div style={{ fontSize: '0.82rem', color: '#94a3b8' }}>Resumen de Gastos</div>
+
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
+          <button
+            type="button"
+            onClick={handleExportCsv}
+            style={subtleBtnStyle}
+            title="Exportar gastos a CSV"
+          >
+            Exportar CSV
+          </button>
+          {onImportExpenses && (
+            <>
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                style={subtleBtnStyle}
+                title="Importar gastos desde CSV"
+              >
+                Importar CSV
+              </button>
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept=".csv,text/csv"
+                onChange={handleImportFile}
+                style={{ display: 'none' }}
+              />
+            </>
+          )}
+        </div>
+      </div>
+
       <div
         style={{
           fontSize: '1.85rem',

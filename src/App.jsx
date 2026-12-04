@@ -3,7 +3,6 @@ import Dashboard from './components/Dashboard';
 import ExpenseForm from './components/ExpenseForm';
 import ExpenseList from './components/ExpenseList';
 import CategoryManager from './components/CategoryManager';
-import DataBackup from './components/DataBackup';
 import BudgetPanel from './components/BudgetPanel';
 import HistoryView from './components/HistoryView';
 import CalendarView from './components/CalendarView';
@@ -42,7 +41,11 @@ function normalizeCategoriesMap(raw) {
       if (!catName || !catName.trim()) return;
       const cleanCat = catName.trim();
       const cleanSubs = Array.from(
-        new Set((Array.isArray(subs) ? subs : []).map((s) => String(s).trim()).filter(Boolean))
+        new Set(
+          (Array.isArray(subs) ? subs : [])
+            .map((s) => String(s).trim())
+            .filter(Boolean)
+        )
       );
       map[cleanCat] = cleanSubs;
     });
@@ -105,19 +108,22 @@ export default function App() {
     };
 
     if (editingExpense) {
-      setExpenses(
-        expenses.map((e) =>
+      setExpenses((prev) =>
+        prev.map((e) =>
           e.id === editingExpense.id ? { ...normalizedPayload, id: e.id } : e
         )
       );
       setEditingExpense(null);
     } else {
-      setExpenses([{ ...normalizedPayload, id: crypto.randomUUID() }, ...expenses]);
+      setExpenses((prev) => [
+        { ...normalizedPayload, id: crypto.randomUUID() },
+        ...prev,
+      ]);
     }
   };
 
   const handleDeleteExpense = (id) => {
-    setExpenses(expenses.filter((e) => e.id !== id));
+    setExpenses((prev) => prev.filter((e) => e.id !== id));
   };
 
   const handleAddCategory = (newCatName, initialSubcategories = []) => {
@@ -217,7 +223,9 @@ export default function App() {
 
   const handleRenameSubcategory = (categoryName, oldSubName, newSubName) => {
     const cleanNewSub = String(newSubName || '').trim();
-    if (!categoryName || !oldSubName || !cleanNewSub || oldSubName === cleanNewSub) return;
+    if (!categoryName || !oldSubName || !cleanNewSub || oldSubName === cleanNewSub) {
+      return;
+    }
 
     setCategoriesMap((prev) => {
       if (!prev[categoryName]) return prev;
@@ -285,32 +293,47 @@ export default function App() {
     0
   );
 
+  const fullWidthSectionStyle = {
+    gridColumn: '1 / -1',
+    display: 'flex',
+    flexDirection: 'column',
+    gap: '1rem',
+    margin: 0,
+  };
+
   return (
     <div className={styles.appContainer} style={{ paddingBottom: '84px' }}>
       <header className={styles.header}>
         <h1>Control Financiero</h1>
-        <span className={styles.badge}>SaaS Edition</span>
+        <span className={styles.badge}>App de Finanzas</span>
       </header>
 
       <main className={styles.mainGrid}>
         {activeTab === 'home' && (
           <>
-            <section className={styles.leftColumn}>
+            <section
+              className={styles.leftColumn}
+              style={{ display: 'flex', flexDirection: 'column', gap: '1rem', margin: 0 }}
+            >
               <MonthStepper
                 selectedMonth={selectedMonth}
                 onChangeMonth={setSelectedMonth}
                 monthTotal={monthTotal}
                 monthCount={monthFilteredExpenses.length}
               />
-              <DataBackup expenses={expenses} setExpenses={setExpenses} />
               <Dashboard
                 expenses={monthFilteredExpenses}
+                allExpenses={expenses}
+                onImportExpenses={setExpenses}
                 categories={categories}
                 selectedMonth={selectedMonth}
               />
             </section>
 
-            <section className={styles.rightColumn}>
+            <section
+              className={styles.rightColumn}
+              style={{ display: 'flex', flexDirection: 'column', gap: '1rem', margin: 0 }}
+            >
               <ExpenseForm
                 categories={categories}
                 categoriesMap={categoriesMap}
@@ -331,7 +354,7 @@ export default function App() {
         )}
 
         {activeTab === 'budgets' && (
-          <section style={{ gridColumn: '1 / -1' }}>
+          <section style={fullWidthSectionStyle}>
             <MonthStepper
               selectedMonth={selectedMonth}
               onChangeMonth={setSelectedMonth}
@@ -352,7 +375,7 @@ export default function App() {
         )}
 
         {activeTab === 'history' && (
-          <section style={{ gridColumn: '1 / -1' }}>
+          <section style={fullWidthSectionStyle}>
             <HistoryView
               expenses={expenses}
               categories={categories}
@@ -371,27 +394,29 @@ export default function App() {
         )}
 
         {activeTab === 'categories' && (
-          <section style={{ gridColumn: '1 / -1' }}>
+          <section style={fullWidthSectionStyle}>
             <MonthStepper
               selectedMonth={selectedMonth}
               onChangeMonth={setSelectedMonth}
               monthTotal={monthTotal}
               monthCount={monthFilteredExpenses.length}
             />
-            <CategoryManager
-              categoriesMap={categoriesMap}
-              onAddCategory={handleAddCategory}
-              onRenameCategory={handleRenameCategory}
-              onDeleteCategory={handleDeleteCategory}
-              onAddSubcategory={handleAddSubcategory}
-              onRenameSubcategory={handleRenameSubcategory}
-              onDeleteSubcategory={handleDeleteSubcategory}
-            />
+            <div style={{ marginTop: '-1rem' }}>
+              <CategoryManager
+                categoriesMap={categoriesMap}
+                onAddCategory={handleAddCategory}
+                onRenameCategory={handleRenameCategory}
+                onDeleteCategory={handleDeleteCategory}
+                onAddSubcategory={handleAddSubcategory}
+                onRenameSubcategory={handleRenameSubcategory}
+                onDeleteSubcategory={handleDeleteSubcategory}
+              />
+            </div>
           </section>
         )}
 
         {activeTab === 'calendar' && (
-          <section style={{ gridColumn: '1 / -1' }}>
+          <section style={fullWidthSectionStyle}>
             <MonthStepper
               selectedMonth={selectedMonth}
               onChangeMonth={setSelectedMonth}

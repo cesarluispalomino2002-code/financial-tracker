@@ -20,10 +20,8 @@ export default function CalendarView({ selectedMonth, expenses = [] }) {
   const firstDayOfMonth = new Date(year, month - 1, 1);
   const daysInMonth = new Date(year, month, 0).getDate();
 
-  // Convertir domingo (0) -> 6, lunes (1) -> 0
   const startOffset = (firstDayOfMonth.getDay() + 6) % 7;
 
-  // Agrupar gastos del mes por YYYY-MM-DD
   const expensesByDay = {};
   expenses.forEach((exp) => {
     const key = toLocalDateKey(exp.date);
@@ -65,6 +63,7 @@ export default function CalendarView({ selectedMonth, expenses = [] }) {
         borderRadius: '12px',
         padding: '0.9rem',
         color: '#f8fafc',
+        margin: 0,
       }}
     >
       <div

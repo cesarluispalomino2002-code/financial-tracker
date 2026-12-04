@@ -63,7 +63,7 @@ export default function HistoryView({
   };
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem', color: '#f8fafc' }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem', margin: 0, color: '#f8fafc' }}>
       <MonthStepper
         selectedMonth={selectedMonth}
         onChangeMonth={onChangeMonth}
@@ -77,6 +77,7 @@ export default function HistoryView({
           padding: '1rem',
           borderRadius: '12px',
           border: '1px solid #334155',
+          margin: 0,
         }}
       >
         <div
@@ -237,12 +238,13 @@ export default function HistoryView({
             borderRadius: '12px',
             textAlign: 'center',
             color: '#94a3b8',
+            margin: 0,
           }}
         >
           No hay gastos que coincidan con los filtros seleccionados.
         </div>
       ) : (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem', margin: 0 }}>
           {filtered.map((item) => (
             <div
               key={item.id}

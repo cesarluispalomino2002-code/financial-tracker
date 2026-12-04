@@ -28,7 +28,7 @@ export default function ExpenseList({ expenses, onEdit, onDelete }) {
             </div>
 
             <div className={styles.right}>
-              <span className={styles.amount}>-${Number(expense.amount).toFixed(2)}</span>
+              <span className={styles.amount}>-S/.{Number(expense.amount).toFixed(2)}</span>
               <div className={styles.actions}>
                 <button onClick={() => onEdit(expense)} title="Editar">
                   <Edit2 size={16} />
