@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 
 function formatYearMonthSpanish(ym) {
   if (!ym || !/^\d{4}-\d{2}$/.test(ym)) return 'Mes actual';
@@ -12,6 +12,7 @@ function formatYearMonthSpanish(ym) {
 }
 
 function shiftYearMonth(ym, deltaMonths) {
+  if (!ym || !/^\d{4}-\d{2}$/.test(ym)) return getCurrentYearMonthHero();
   const [y, m] = ym.split('-').map(Number);
   const d = new Date(y, m - 1 + deltaMonths, 1);
   const nextY = d.getFullYear();
@@ -26,11 +27,47 @@ export function getCurrentYearMonthHero() {
   return `${y}-${m}`;
 }
 
+function getTodayDateString() {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const d = String(now.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+function parseExpenseDate(dateValue) {
+  if (!dateValue) return null;
+  const match = String(dateValue).match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (match) {
+    return {
+      fullDate: `${match[1]}-${match[2]}-${match[3]}`,
+      ym: `${match[1]}-${match[2]}`,
+      day: parseInt(match[3], 10),
+    };
+  }
+  const parsed = new Date(dateValue);
+  if (Number.isNaN(parsed.getTime())) return null;
+  const y = parsed.getFullYear();
+  const m = String(parsed.getMonth() + 1).padStart(2, '0');
+  const d = String(parsed.getDate()).padStart(2, '0');
+  return {
+    fullDate: `${y}-${m}-${d}`,
+    ym: `${y}-${m}`,
+    day: parsed.getDate(),
+  };
+}
+
+function getDaysInYM(ym) {
+  if (!ym || !/^\d{4}-\d{2}$/.test(ym)) return 30;
+  const [y, m] = ym.split('-').map(Number);
+  return new Date(y, m, 0).getDate();
+}
+
 const shortcutBtnStyle = {
   flex: 1,
   minWidth: 0,
-  backgroundColor: 'rgba(15, 23, 42, 0.65)',
-  border: '1px solid rgba(167, 139, 250, 0.28)',
+  backgroundColor: 'rgba(15, 23, 42, 0.72)',
+  border: '1px solid rgba(56, 189, 248, 0.28)',
   borderRadius: '12px',
   padding: '0.62rem 0.5rem',
   color: '#f8fafc',
@@ -50,19 +87,63 @@ export default function HomeHeroCard({
   onChangeMonth,
   monthTotal = 0,
   monthCount = 0,
+  expenses = [],
   onAddExpense,
   onCreateCategory,
   onRecentHistory,
 }) {
   const currentYM = getCurrentYearMonthHero();
+  const todayStr = getTodayDateString();
+  const todayDay = new Date().getDate();
   const isCurrent = selectedMonth === currentYM;
+
+  const summaryStats = useMemo(() => {
+    const activeYM = selectedMonth || currentYM;
+    const prevYM = shiftYearMonth(activeYM, -1);
+
+    const maxDayForSelected = Math.min(todayDay, getDaysInYM(activeYM));
+    const maxDayForPrev = Math.min(todayDay, getDaysInYM(prevYM));
+
+    let todaySpent = 0;
+    let selectedCumToDay = 0;
+    let prevCumToDay = 0;
+
+    (expenses || []).forEach((exp) => {
+      const parsed = parseExpenseDate(exp.date);
+      if (!parsed) return;
+      const amt = Number(exp.amount) || 0;
+
+      if (parsed.fullDate === todayStr) {
+        todaySpent += amt;
+      }
+
+      if (parsed.ym === activeYM && parsed.day >= 1 && parsed.day <= maxDayForSelected) {
+        selectedCumToDay += amt;
+      }
+
+      if (parsed.ym === prevYM && parsed.day >= 1 && parsed.day <= maxDayForPrev) {
+        prevCumToDay += amt;
+      }
+    });
+
+    const diffVsPrev = selectedCumToDay - prevCumToDay;
+
+    return {
+      todaySpent,
+      diffVsPrev,
+      compareDay: todayDay,
+    };
+  }, [expenses, selectedMonth, currentYM, todayStr, todayDay]);
+
+  const isHigher = summaryStats.diffVsPrev > 0;
+  const isLower = summaryStats.diffVsPrev < 0;
 
   return (
     <div
       style={{
         background:
-          'linear-gradient(135deg, rgba(124, 58, 237, 0.32) 0%, rgba(88, 28, 135, 0.22) 45%, #1e293b 100%)',
-        border: '1px solid rgba(139, 92, 246, 0.42)',
+          'linear-gradient(135deg, rgba(2, 132, 199, 0.34) 0%, rgba(14, 116, 144, 0.22) 48%, #1e293b 100%)',
+        border: '1px solid rgba(56, 189, 248, 0.42)',
         borderRadius: '16px',
         padding: '1.1rem',
         color: '#f8fafc',
@@ -79,7 +160,7 @@ export default function HomeHeroCard({
         }}
       >
         <div>
-          <div style={{ fontSize: '0.84rem', color: '#ddd6fe', fontWeight: 500 }}>
+          <div style={{ fontSize: '0.84rem', color: '#bae6fd', fontWeight: 500 }}>
             Total gastado
           </div>
           <div style={{ fontSize: '0.75rem', color: '#94a3b8', marginTop: '0.15rem' }}>
@@ -104,7 +185,7 @@ export default function HomeHeroCard({
               style={{
                 background: 'none',
                 border: 'none',
-                color: '#c4b5fd',
+                color: '#7dd3fc',
                 fontSize: '0.75rem',
                 fontWeight: 600,
                 cursor: 'pointer',
@@ -121,8 +202,8 @@ export default function HomeHeroCard({
               display: 'flex',
               alignItems: 'center',
               gap: '0.3rem',
-              backgroundColor: 'rgba(15, 23, 42, 0.65)',
-              border: '1px solid rgba(148, 163, 184, 0.25)',
+              backgroundColor: 'rgba(15, 23, 42, 0.68)',
+              border: '1px solid rgba(56, 189, 248, 0.25)',
               borderRadius: '10px',
               padding: '0.2rem 0.3rem',
             }}
@@ -211,8 +292,8 @@ export default function HomeHeroCard({
           onClick={onAddExpense}
           style={{
             ...shortcutBtnStyle,
-            backgroundColor: 'rgba(124, 58, 237, 0.35)',
-            border: '1px solid rgba(167, 139, 250, 0.5)',
+            backgroundColor: '#0284c7',
+            border: '1px solid #38bdf8',
           }}
         >
           <span>+</span>
@@ -234,6 +315,88 @@ export default function HomeHeroCard({
         >
           <span>Historial reciente</span>
         </button>
+      </div>
+
+      {/* Espacio resumen inferior: Hoy has gastado + Llevas gastado vs mes anterior */}
+      <div
+        style={{
+          marginTop: '0.85rem',
+          paddingTop: '0.75rem',
+          borderTop: '1px solid rgba(56, 189, 248, 0.22)',
+          display: 'grid',
+          gridTemplateColumns: '1fr 1fr',
+          gap: '0.55rem',
+        }}
+      >
+        <div
+          style={{
+            backgroundColor: 'rgba(15, 23, 42, 0.62)',
+            border: '1px solid rgba(148, 163, 184, 0.2)',
+            borderRadius: '11px',
+            padding: '0.6rem 0.7rem',
+          }}
+        >
+          <div
+            style={{
+              fontSize: '0.74rem',
+              fontWeight: 500,
+              color: '#cbd5e1',
+            }}
+          >
+            Hoy has gastado
+          </div>
+          <div
+            style={{
+              fontSize: '0.95rem',
+              fontWeight: 700,
+              color: '#f8fafc',
+              marginTop: '0.22rem',
+            }}
+          >
+            S/. {summaryStats.todaySpent.toFixed(2)}
+          </div>
+        </div>
+
+        <div
+          style={{
+            backgroundColor: isHigher
+              ? 'rgba(127, 29, 29, 0.35)'
+              : isLower
+              ? 'rgba(6, 78, 59, 0.35)'
+              : 'rgba(15, 23, 42, 0.62)',
+            border: isHigher
+              ? '1px solid rgba(239, 68, 68, 0.55)'
+              : isLower
+              ? '1px solid rgba(16, 185, 129, 0.55)'
+              : '1px solid rgba(148, 163, 184, 0.2)',
+            borderRadius: '11px',
+            padding: '0.6rem 0.7rem',
+          }}
+        >
+          <div
+            style={{
+              fontSize: '0.74rem',
+              fontWeight: 500,
+              color: isHigher ? '#fecaca' : isLower ? '#a7f3d0' : '#cbd5e1',
+            }}
+          >
+            Llevas gastado (día {summaryStats.compareDay})
+          </div>
+          <div
+            style={{
+              fontSize: '0.92rem',
+              fontWeight: 700,
+              color: isHigher ? '#f87171' : isLower ? '#34d399' : '#e2e8f0',
+              marginTop: '0.22rem',
+            }}
+          >
+            {isHigher
+              ? `+S/. ${summaryStats.diffVsPrev.toFixed(2)} vs mes ant.`
+              : isLower
+              ? `-S/. ${Math.abs(summaryStats.diffVsPrev).toFixed(2)} vs mes ant.`
+              : 'S/. 0.00 vs mes ant.'}
+          </div>
+        </div>
       </div>
     </div>
   );

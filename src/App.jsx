@@ -310,7 +310,7 @@ export default function App() {
     <div className={styles.appContainer} style={{ paddingBottom: '84px' }}>
       <header className={styles.header}>
         <h1>Control Financiero</h1>
-        <span className={styles.badge}>SaaS Edition</span>
+        <span className={styles.badge}>App de Finanzas</span>
       </header>
 
       <main className={styles.mainGrid}>
@@ -325,6 +325,7 @@ export default function App() {
                 onChangeMonth={setSelectedMonth}
                 monthTotal={monthTotal}
                 monthCount={monthFilteredExpenses.length}
+                expenses={expenses}
                 onAddExpense={() => setOpenExpenseModal(true)}
                 onCreateCategory={() => setActiveTab('categories')}
                 onRecentHistory={() => {
@@ -415,17 +416,15 @@ export default function App() {
               monthTotal={monthTotal}
               monthCount={monthFilteredExpenses.length}
             />
-            <div style={{ marginTop: '-1rem' }}>
-              <CategoryManager
-                categoriesMap={categoriesMap}
-                onAddCategory={handleAddCategory}
-                onRenameCategory={handleRenameCategory}
-                onDeleteCategory={handleDeleteCategory}
-                onAddSubcategory={handleAddSubcategory}
-                onRenameSubcategory={handleRenameSubcategory}
-                onDeleteSubcategory={handleDeleteSubcategory}
-              />
-            </div>
+            <CategoryManager
+              categoriesMap={categoriesMap}
+              onAddCategory={handleAddCategory}
+              onRenameCategory={handleRenameCategory}
+              onDeleteCategory={handleDeleteCategory}
+              onAddSubcategory={handleAddSubcategory}
+              onRenameSubcategory={handleRenameSubcategory}
+              onDeleteSubcategory={handleDeleteSubcategory}
+            />
           </section>
         )}
 
