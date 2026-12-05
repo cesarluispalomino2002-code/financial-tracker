@@ -40,6 +40,12 @@ const ICONS = {
       <line x1="3" y1="10" x2="21" y2="10" />
     </svg>
   ),
+  comparison: (
+    <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <polyline points="22 7 13.5 15.5 8.5 10.5 2 17" />
+      <polyline points="16 7 22 7 22 13" />
+    </svg>
+  ),
 };
 
 export default function BottomNav({ activeTab, onChangeTab }) {
@@ -49,6 +55,7 @@ export default function BottomNav({ activeTab, onChangeTab }) {
     { id: 'budgets', label: 'Presupuestos', icon: ICONS.budgets },
     { id: 'categories', label: 'Categorías', icon: ICONS.categories },
     { id: 'calendar', label: 'Calendario', icon: ICONS.calendar },
+    { id: 'comparison', label: 'Comparativa', icon: ICONS.comparison },
   ];
 
   return (
@@ -79,6 +86,7 @@ export default function BottomNav({ activeTab, onChangeTab }) {
             onClick={() => onChangeTab(item.id)}
             style={{
               flex: 1,
+              minWidth: 0,
               height: '100%',
               background: 'none',
               border: 'none',
@@ -90,9 +98,10 @@ export default function BottomNav({ activeTab, onChangeTab }) {
               cursor: 'pointer',
               color: isActive ? '#38bdf8' : '#64748b',
               fontWeight: isActive ? 600 : 500,
-              fontSize: '0.68rem',
+              fontSize: '0.66rem',
               transition: 'color 0.15s ease',
               position: 'relative',
+              padding: '0 2px',
             }}
           >
             {isActive && (
@@ -110,7 +119,16 @@ export default function BottomNav({ activeTab, onChangeTab }) {
             <span style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
               {item.icon}
             </span>
-            <span>{item.label}</span>
+            <span
+              style={{
+                maxWidth: '100%',
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+                whiteSpace: 'nowrap',
+              }}
+            >
+              {item.label}
+            </span>
           </button>
         );
       })}

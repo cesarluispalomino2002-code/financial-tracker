@@ -97,12 +97,11 @@ export default function Dashboard({
   categories = [],
   selectedMonth = '',
 }) {
-  const [periodMode, setPeriodMode] = useState('selected_month'); // 'selected_month' | 'all'
+  const [periodMode, setPeriodMode] = useState('selected_month');
   const [categoryFilter, setCategoryFilter] = useState('all');
+  const [chartType, setChartType] = useState('donut'); // 'donut' | 'bars'
   const [activeCategory, setActiveCategory] = useState(null);
   const fileInputRef = useRef(null);
-
-  const sourceExpenses = allExpenses.length > 0 || !onImportExpenses ? allExpenses : expenses;
 
   const handleExportCsv = () => {
     const listToExport = allExpenses.length > 0 ? allExpenses : expenses;
@@ -189,10 +188,12 @@ export default function Dashboard({
     });
 
     const entries = Object.entries(grouped).sort((a, b) => b[1] - a[1]);
+    const maxAmount = entries.length > 0 ? entries[0][1] : 1;
     let currentAngle = 0;
 
     return entries.map(([cat, amount], idx) => {
       const percent = (amount / totalSpent) * 100;
+      const barPercent = (amount / maxAmount) * 100;
       const sweep = (amount / totalSpent) * 360;
       const startAngle = currentAngle;
       const endAngle = currentAngle + sweep;
@@ -202,6 +203,7 @@ export default function Dashboard({
         category: cat,
         amount,
         percent,
+        barPercent,
         color: PALETTE[idx % PALETTE.length],
         path: describeDonutSlice(110, 110, 96, 56, startAngle, endAngle),
       };
@@ -237,6 +239,19 @@ export default function Dashboard({
     lineHeight: 1.2,
   };
 
+  const toggleBtnStyle = (active) => ({
+    flex: 1,
+    padding: '0.38rem 0.6rem',
+    borderRadius: '7px',
+    border: active ? '1px solid rgba(167, 139, 250, 0.5)' : '1px solid transparent',
+    backgroundColor: active ? 'rgba(124, 58, 237, 0.28)' : 'transparent',
+    color: active ? '#f8fafc' : '#94a3b8',
+    fontWeight: active ? 600 : 500,
+    fontSize: '0.78rem',
+    cursor: 'pointer',
+    transition: 'all 0.15s ease',
+  });
+
   return (
     <div
       style={{
@@ -247,15 +262,19 @@ export default function Dashboard({
         color: '#f8fafc',
       }}
     >
+      {/* Cabecera: Resumen de Gastos a la izquierda + CSV sutiles arriba a la derecha */}
       <div
         style={{
           display: 'flex',
           justifyContent: 'space-between',
           alignItems: 'center',
           gap: '0.5rem',
+          marginBottom: '0.85rem',
         }}
       >
-        <div style={{ fontSize: '0.82rem', color: '#94a3b8' }}>Resumen de Gastos</div>
+        <div style={{ fontSize: '0.92rem', fontWeight: 600, color: '#e2e8f0' }}>
+          Resumen de Gastos
+        </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
           <button
@@ -288,24 +307,13 @@ export default function Dashboard({
         </div>
       </div>
 
-      <div
-        style={{
-          fontSize: '1.85rem',
-          fontWeight: 700,
-          color: '#f8fafc',
-          marginTop: '0.15rem',
-          marginBottom: '0.85rem',
-        }}
-      >
-        S/.{totalSpent.toFixed(2)}
-      </div>
-
+      {/* Filtros de periodo y categoría */}
       <div
         style={{
           display: 'grid',
           gridTemplateColumns: '1fr 1fr',
           gap: '0.55rem',
-          marginBottom: '1rem',
+          marginBottom: '0.7rem',
         }}
       >
         <select
@@ -345,10 +353,40 @@ export default function Dashboard({
         </select>
       </div>
 
+      {/* Selector Dona / Barras */}
+      <div
+        role="group"
+        aria-label="Tipo de gráfico"
+        style={{
+          display: 'flex',
+          gap: '0.3rem',
+          padding: '0.22rem',
+          borderRadius: '9px',
+          backgroundColor: '#0f172a',
+          border: '1px solid #334155',
+          marginBottom: '1rem',
+        }}
+      >
+        <button
+          type="button"
+          onClick={() => setChartType('donut')}
+          style={toggleBtnStyle(chartType === 'donut')}
+        >
+          Dona
+        </button>
+        <button
+          type="button"
+          onClick={() => setChartType('bars')}
+          style={toggleBtnStyle(chartType === 'bars')}
+        >
+          Barras
+        </button>
+      </div>
+
       {slices.length === 0 ? (
         <div
           style={{
-            padding: '2.5rem 1rem',
+            padding: '2.2rem 1rem',
             textAlign: 'center',
             color: '#64748b',
             fontSize: '0.88rem',
@@ -356,7 +394,7 @@ export default function Dashboard({
         >
           No hay gastos registrados en este periodo.
         </div>
-      ) : (
+      ) : chartType === 'donut' ? (
         <div
           style={{
             display: 'flex',
@@ -426,6 +464,77 @@ export default function Dashboard({
               </button>
             ))}
           </div>
+        </div>
+      ) : (
+        /* Vista de Barras por categoría */
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+          {slices.map((slice) => (
+            <button
+              key={slice.category}
+              type="button"
+              onClick={() => setActiveCategory(slice.category)}
+              style={{
+                width: '100%',
+                backgroundColor: '#0f172a',
+                border: '1px solid #334155',
+                borderRadius: '10px',
+                padding: '0.65rem 0.75rem',
+                color: '#f8fafc',
+                cursor: 'pointer',
+                textAlign: 'left',
+              }}
+            >
+              <div
+                style={{
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'baseline',
+                  gap: '0.5rem',
+                  marginBottom: '0.4rem',
+                  fontSize: '0.82rem',
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.42rem', fontWeight: 600 }}>
+                  <span
+                    style={{
+                      width: '9px',
+                      height: '9px',
+                      borderRadius: '50%',
+                      backgroundColor: slice.color,
+                      display: 'inline-block',
+                    }}
+                  />
+                  <span>{slice.category}</span>
+                  <span style={{ color: '#94a3b8', fontWeight: 400 }}>
+                    ({slice.percent.toFixed(0)}%)
+                  </span>
+                </div>
+                <strong style={{ color: '#f8fafc' }}>
+                  S/. {slice.amount.toFixed(2)}
+                </strong>
+              </div>
+
+              <div
+                style={{
+                  width: '100%',
+                  height: '8px',
+                  borderRadius: '999px',
+                  backgroundColor: '#1e293b',
+                  overflow: 'hidden',
+                }}
+              >
+                <div
+                  style={{
+                    width: `${Math.min(Math.max(slice.barPercent, 3), 100)}%`,
+                    height: '100%',
+                    backgroundColor: slice.color,
+                    borderRadius: '999px',
+                    transition: 'width 0.25s ease',
+                  }}
+                />
+              </div>
+            </button>
+          ))}
         </div>
       )}
 

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import Dashboard from './components/Dashboard';
 import ExpenseForm from './components/ExpenseForm';
 import ExpenseList from './components/ExpenseList';
@@ -6,8 +6,10 @@ import CategoryManager from './components/CategoryManager';
 import BudgetPanel from './components/BudgetPanel';
 import HistoryView from './components/HistoryView';
 import CalendarView from './components/CalendarView';
+import MonthlyComparisonChart from './components/MonthlyComparisonChart';
 import BottomNav from './components/BottomNav';
 import MonthStepper, { getCurrentYearMonth } from './components/MonthStepper';
+import HomeHeroCard from './components/HomeHeroCard';
 import styles from './App.module.scss';
 
 const DEFAULT_CATEGORIES_MAP = {
@@ -84,8 +86,11 @@ export default function App() {
   });
 
   const [editingExpense, setEditingExpense] = useState(null);
+  const [openExpenseModal, setOpenExpenseModal] = useState(false);
   const [selectedMonth, setSelectedMonth] = useState(() => getCurrentYearMonth());
   const [activeTab, setActiveTab] = useState('home');
+
+  const recentHistoryRef = useRef(null);
 
   useEffect(() => {
     localStorage.setItem('expenses_data', JSON.stringify(expenses));
@@ -305,7 +310,7 @@ export default function App() {
     <div className={styles.appContainer} style={{ paddingBottom: '84px' }}>
       <header className={styles.header}>
         <h1>Control Financiero</h1>
-        <span className={styles.badge}>App de Finanzas</span>
+        <span className={styles.badge}>SaaS Edition</span>
       </header>
 
       <main className={styles.mainGrid}>
@@ -315,11 +320,16 @@ export default function App() {
               className={styles.leftColumn}
               style={{ display: 'flex', flexDirection: 'column', gap: '1rem', margin: 0 }}
             >
-              <MonthStepper
+              <HomeHeroCard
                 selectedMonth={selectedMonth}
                 onChangeMonth={setSelectedMonth}
                 monthTotal={monthTotal}
                 monthCount={monthFilteredExpenses.length}
+                onAddExpense={() => setOpenExpenseModal(true)}
+                onCreateCategory={() => setActiveTab('categories')}
+                onRecentHistory={() => {
+                  recentHistoryRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                }}
               />
               <Dashboard
                 expenses={monthFilteredExpenses}
@@ -340,15 +350,20 @@ export default function App() {
                 onSave={handleSaveExpense}
                 editingExpense={editingExpense}
                 onCancelEdit={() => setEditingExpense(null)}
+                externalOpen={openExpenseModal}
+                onExternalClose={() => setOpenExpenseModal(false)}
+                hideTrigger
               />
-              <ExpenseList
-                expenses={monthFilteredExpenses}
-                onEdit={(exp) => {
-                  setEditingExpense(exp);
-                  setActiveTab('home');
-                }}
-                onDelete={handleDeleteExpense}
-              />
+              <div ref={recentHistoryRef} style={{ margin: 0 }}>
+                <ExpenseList
+                  expenses={monthFilteredExpenses}
+                  onEdit={(exp) => {
+                    setEditingExpense(exp);
+                    setActiveTab('home');
+                  }}
+                  onDelete={handleDeleteExpense}
+                />
+              </div>
             </section>
           </>
         )}
@@ -369,7 +384,6 @@ export default function App() {
               selectedMonth={selectedMonth}
               onSetBudget={handleSetBudget}
               onRemoveBudget={handleRemoveBudget}
-              onAddCategory={handleAddCategory}
             />
           </section>
         )}
@@ -426,6 +440,22 @@ export default function App() {
             <CalendarView
               selectedMonth={selectedMonth}
               expenses={monthFilteredExpenses}
+            />
+          </section>
+        )}
+
+        {activeTab === 'comparison' && (
+          <section style={fullWidthSectionStyle}>
+            <MonthStepper
+              selectedMonth={selectedMonth}
+              onChangeMonth={setSelectedMonth}
+              monthTotal={monthTotal}
+              monthCount={monthFilteredExpenses.length}
+            />
+            <MonthlyComparisonChart
+              expenses={expenses}
+              categories={categories}
+              selectedMonth={selectedMonth}
             />
           </section>
         )}

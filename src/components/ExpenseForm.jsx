@@ -39,6 +39,9 @@ export default function ExpenseForm({
   onSave,
   editingExpense,
   onCancelEdit,
+  externalOpen = false,
+  onExternalClose,
+  hideTrigger = false,
 }) {
   const getDefaultSubcategory = (catName) => {
     const subs = categoriesMap[catName] || [];
@@ -69,6 +72,14 @@ export default function ExpenseForm({
     setSubcategory(getDefaultSubcategory(defaultCat));
     setDate(getTodayString());
   };
+
+  useEffect(() => {
+    if (externalOpen) {
+      if (onCancelEdit) onCancelEdit();
+      resetFormState();
+      setIsOpen(true);
+    }
+  }, [externalOpen]);
 
   useEffect(() => {
     if (editingExpense) {
@@ -112,6 +123,9 @@ export default function ExpenseForm({
     if (editingExpense && onCancelEdit) {
       onCancelEdit();
     }
+    if (onExternalClose) {
+      onExternalClose();
+    }
   };
 
   const commitExpense = (chosenCat, chosenSub) => {
@@ -149,6 +163,9 @@ export default function ExpenseForm({
     setStep(1);
     setErrorMsg('');
     resetFormState();
+    if (onExternalClose) {
+      onExternalClose();
+    }
   };
 
   const handleNextFromStep1 = () => {
@@ -207,19 +224,21 @@ export default function ExpenseForm({
 
   return (
     <>
-      <button
-        type="button"
-        onClick={handleOpenNew}
-        style={{
-          ...primaryBtnStyle,
-          width: '100%',
-          padding: '0.82rem 1rem',
-          borderRadius: '12px',
-          fontSize: '0.95rem',
-        }}
-      >
-        Registrar Nuevo Gasto
-      </button>
+      {!hideTrigger && (
+        <button
+          type="button"
+          onClick={handleOpenNew}
+          style={{
+            ...primaryBtnStyle,
+            width: '100%',
+            padding: '0.82rem 1rem',
+            borderRadius: '12px',
+            fontSize: '0.95rem',
+          }}
+        >
+          Registrar Nuevo Gasto
+        </button>
+      )}
 
       {isOpen && (
         <div
