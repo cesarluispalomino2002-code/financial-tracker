@@ -317,14 +317,14 @@ export default function HomeHeroCard({
         </button>
       </div>
 
-      {/* Espacio resumen inferior: Hoy has gastado + Llevas gastado vs mes anterior */}
+      {/* Espacio resumen inferior 40/60: Hoy has gastado + Llevas gastado vs mes anterior */}
       <div
         style={{
           marginTop: '0.85rem',
           paddingTop: '0.75rem',
           borderTop: '1px solid rgba(56, 189, 248, 0.22)',
           display: 'grid',
-          gridTemplateColumns: '1fr 1fr',
+          gridTemplateColumns: 'minmax(0, 0.4fr) minmax(0, 0.6fr)',
           gap: '0.55rem',
         }}
       >
@@ -334,6 +334,7 @@ export default function HomeHeroCard({
             border: '1px solid rgba(148, 163, 184, 0.2)',
             borderRadius: '11px',
             padding: '0.6rem 0.7rem',
+            minWidth: 0,
           }}
         >
           <div
@@ -371,6 +372,7 @@ export default function HomeHeroCard({
               : '1px solid rgba(148, 163, 184, 0.2)',
             borderRadius: '11px',
             padding: '0.6rem 0.7rem',
+            minWidth: 0,
           }}
         >
           <div
